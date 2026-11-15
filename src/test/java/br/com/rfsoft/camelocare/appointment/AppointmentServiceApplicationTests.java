@@ -2,10 +2,10 @@ package br.com.rfsoft.camelocare.appointment;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 
-// The context smoke test runs independently of PostgreSQL credentials.
-@SpringBootTest(properties = "spring.autoconfigure.exclude="
-        + "org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration")
+@SpringBootTest
+@ActiveProfiles("test")
 class AppointmentServiceApplicationTests {
 
     @Test
