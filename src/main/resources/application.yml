@@ -26,3 +26,7 @@ integration:
     base-url: http://localhost:8081
   workshop:
     base-url: http://localhost:8082
+
+springdoc:
+  paths-to-match: /api/v1/**
+  override-with-generic-response: false

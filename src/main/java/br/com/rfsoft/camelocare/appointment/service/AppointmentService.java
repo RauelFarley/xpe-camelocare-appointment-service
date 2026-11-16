@@ -76,6 +76,22 @@ public class AppointmentService {
         return appointments.findByWorkshopId(workshopId);
     }
 
+    @Transactional(readOnly = true)
+    public AppointmentAvailability availability(Long workshopId, LocalDate date) {
+        requirePositive(workshopId);
+        if (date == null || date.isBefore(LocalDate.now(clock))) {
+            throw new BusinessValidationException("Informe uma data atual ou futura para consultar disponibilidade.");
+        }
+
+        var workshop = workshops.findWorkshop(workshopId);
+        boolean open = Boolean.TRUE.equals(workshop.active()) && workshop.workingDays().contains(date.getDayOfWeek());
+        int capacity = workshop.dailyCapacity();
+        long occupied = appointments.countByWorkshopIdAndAppointmentDateAndStatusIn(
+                workshopId, date, AppointmentStatus.OCCUPYING);
+        long available = open ? Math.max(0, capacity - occupied) : 0;
+        return new AppointmentAvailability(workshopId, date, capacity, occupied, available, open);
+    }
+
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public Appointment accept(Long id) {
         Appointment appointment = findById(id);

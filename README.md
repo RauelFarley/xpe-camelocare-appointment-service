@@ -46,12 +46,23 @@ src/
 | --- | --- | --- |
 | POST | `/api/v1/appointments` | `201 Created`, estado `PENDING` e cabeçalho `Location`. |
 | GET | `/api/v1/appointments/{id}` | `200 OK`, agendamento solicitado. |
+| GET | `/api/v1/appointments/availability?workshopId={id}&date={yyyy-MM-dd}` | `200 OK`, capacidade, ocupação e disponibilidade diária. |
 | GET | `/api/v1/appointments` | `200 OK`, array de resultados ou `[]`. Informe exatamente um filtro, `cyclistId` ou `workshopId`. |
 | PATCH | `/api/v1/appointments/{id}/accept` | `200 OK`, estado `ACCEPTED`. |
 | PATCH | `/api/v1/appointments/{id}/reject` | `200 OK`, estado `REJECTED`. |
 | PATCH | `/api/v1/appointments/{id}/cancel-by-cyclist` | `200 OK`, estado `CANCELLED`. Recebe `cyclistId` no corpo. |
 | PATCH | `/api/v1/appointments/{id}/cancel-by-workshop` | `200 OK`, estado `CANCELLED`. Recebe `workshopId` no corpo. |
 | PATCH | `/api/v1/appointments/{id}/complete` | `200 OK`, estado `COMPLETED`. |
+
+### Consulta de disponibilidade
+
+O endpoint exige um ID positivo e uma data ISO (`YYYY-MM-DD`). Datas anteriores ao dia atual do serviço retornam `400`, como na criação de agendamentos.
+
+```json
+{"workshopId":3,"date":"2026-12-21","dailyCapacity":2,"occupied":2,"available":0,"open":true}
+```
+
+`open` indica oficina ativa e funcionamento no dia. Uma oficina fechada ou inativa retorna `open: false` e `available: 0`, mantendo a capacidade configurada e a ocupação observada. `occupied` inclui somente `ACCEPTED` e `COMPLETED`. Em dias abertos, a disponibilidade é o maior valor entre zero e capacidade menos ocupação. A consulta não reserva vagas. A aceitação continua verificando o limite sob bloqueio transacional.
 
 ### Exemplos
 
@@ -156,3 +167,10 @@ O MVP opera sem autenticação ou autorização. Os IDs enviados no cancelamento
 ## Contexto acadêmico
 
 O CameloCare integra a pós-graduação em Arquitetura de Software com IA da XP Educação.
+
+## Swagger UI e OpenAPI
+
+- [Swagger UI](http://localhost:8083/swagger-ui/index.html)
+- [Documento OpenAPI](http://localhost:8083/v3/api-docs)
+
+Inicie o serviço na porta 8083 e abra a interface para consultar parâmetros, corpos e respostas. Para experimentar disponibilidade e aceitação, mantenha o Workshop em execução. Para criação, inicie também o Client.

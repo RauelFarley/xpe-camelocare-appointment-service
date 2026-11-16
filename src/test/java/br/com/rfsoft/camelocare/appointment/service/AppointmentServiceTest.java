@@ -198,6 +198,50 @@ class AppointmentServiceTest {
         verifyNoInteractions(days, transitions);
     }
 
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+            "3, 2026-12-21, 2, 2, 0, true",
+            "3, 2026-12-18, 2, 1, 1, true",
+            "4, 2026-12-17, 3, 0, 3, true",
+            "3, 2026-12-14, 2, 0, 2, true",
+            "5, 2026-12-22, 2, 0, 0, false",
+            "3, 2026-12-21, 2, 3, 0, true"
+    })
+    void calculatesAvailability(Long workshopId, LocalDate date, int capacity,
+                                long occupied, long available, boolean open) {
+        Set<DayOfWeek> workingDays = workshopId == 5L
+                ? Set.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)
+                : Set.of(date.getDayOfWeek());
+        when(workshops.findWorkshop(workshopId))
+                .thenReturn(new WorkshopGateway.WorkshopDetails(true, capacity, workingDays));
+        when(appointments.countByWorkshopIdAndAppointmentDateAndStatusIn(
+                workshopId, date, Set.of(AppointmentStatus.ACCEPTED, AppointmentStatus.COMPLETED)))
+                .thenReturn(occupied);
+
+        assertThat(service.availability(workshopId, date))
+                .isEqualTo(new AppointmentAvailability(workshopId, date, capacity, occupied, available, open));
+        verifyNoInteractions(days, transitions);
+    }
+
+    @Test
+    void returnsZeroForAnInactiveWorkshop() {
+        when(workshops.findWorkshop(3L)).thenReturn(details(false, 2, DATE.getDayOfWeek()));
+        when(appointments.countByWorkshopIdAndAppointmentDateAndStatusIn(
+                3L, DATE, AppointmentStatus.OCCUPYING)).thenReturn(1L);
+
+        assertThat(service.availability(3L, DATE))
+                .isEqualTo(new AppointmentAvailability(3L, DATE, 2, 1, 0, false));
+    }
+
+    @Test
+    void rejectsPastDateAndNonPositiveWorkshopBeforeQuerying() {
+        assertThatThrownBy(() -> service.availability(3L, DATE.minusDays(1)))
+                .isInstanceOf(BusinessValidationException.class);
+        assertThatThrownBy(() -> service.availability(0L, DATE))
+                .isInstanceOf(BusinessValidationException.class);
+        verifyNoInteractions(workshops, appointments);
+    }
+
     private void availableWorkshop() {
         when(workshops.findWorkshop(3L)).thenReturn(details(true, 1, DATE.getDayOfWeek()));
         when(workshops.findCategories(3L)).thenReturn(List.of(new WorkshopGateway.Category(ServiceType.REPAIR, true)));

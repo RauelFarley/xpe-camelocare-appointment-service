@@ -11,8 +11,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-
 @Component
 class AppointmentTransitions {
 
@@ -33,7 +31,7 @@ class AppointmentTransitions {
         locks.findByWorkshopIdAndAppointmentDate(appointment.getWorkshopId(), appointment.getAppointmentDate())
                 .orElseThrow(() -> new IllegalStateException("Linha de bloqueio de capacidade ausente."));
         long occupied = appointments.countByWorkshopIdAndAppointmentDateAndStatusIn(
-                appointment.getWorkshopId(), appointment.getAppointmentDate(), List.of(AppointmentStatus.ACCEPTED, AppointmentStatus.COMPLETED));
+                appointment.getWorkshopId(), appointment.getAppointmentDate(), AppointmentStatus.OCCUPYING);
         if (occupied >= dailyCapacity) {
             throw new CapacityExceededException("Capacidade diária da oficina esgotada.");
         }

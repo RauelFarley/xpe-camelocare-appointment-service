@@ -8,6 +8,7 @@ import br.com.rfsoft.camelocare.appointment.exception.CapacityExceededException;
 import br.com.rfsoft.camelocare.appointment.exception.ExternalServiceUnavailableException;
 import br.com.rfsoft.camelocare.appointment.exception.InvalidAppointmentTransitionException;
 import br.com.rfsoft.camelocare.appointment.exception.ResourceNotFoundException;
+import br.com.rfsoft.camelocare.appointment.service.AppointmentAvailability;
 import br.com.rfsoft.camelocare.appointment.service.AppointmentService;
 import br.com.rfsoft.camelocare.appointment.service.command.AppointmentCommand;
 import org.junit.jupiter.api.Test;
@@ -201,6 +202,44 @@ class AppointmentControllerTest {
     void mapsDependencyFailureToServiceUnavailable() throws Exception {
         when(service.create(any())).thenThrow(new ExternalServiceUnavailableException("Serviço externo indisponível."));
         problem(create(BODY), 503);
+    }
+
+    @Test
+    void returnsAvailability() throws Exception {
+        LocalDate date = LocalDate.of(2026, 12, 21);
+        when(service.availability(3L, date)).thenReturn(new AppointmentAvailability(3L, date, 2, 2, 0, true));
+
+        mvc.perform(get(PATH + "/availability").param("workshopId", "3").param("date", "2026-12-21"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {"workshopId":3,"date":"2026-12-21","dailyCapacity":2,"occupied":2,"available":0,"open":true}
+                        """));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"?workshopId=3", "?date=2026-12-21", "?workshopId=x&date=2026-12-21",
+            "?workshopId=3&date=2026-02-30"})
+    void rejectsMalformedAvailabilityParameters(String query) throws Exception {
+        problem(mvc.perform(get(PATH + "/availability" + query)), 400);
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void mapsAvailabilityBusinessValidation() throws Exception {
+        when(service.availability(0L, DATE)).thenThrow(new BusinessValidationException("ID inválido."));
+        problem(mvc.perform(get(PATH + "/availability").param("workshopId", "0").param("date", DATE.toString())), 400);
+    }
+
+    @Test
+    void mapsMissingWorkshopForAvailability() throws Exception {
+        when(service.availability(99L, DATE)).thenThrow(new ResourceNotFoundException("Oficina não encontrada."));
+        problem(mvc.perform(get(PATH + "/availability").param("workshopId", "99").param("date", DATE.toString())), 404);
+    }
+
+    @Test
+    void mapsUnavailableWorkshopDependencyForAvailability() throws Exception {
+        when(service.availability(3L, DATE)).thenThrow(new ExternalServiceUnavailableException("Workshop indisponível."));
+        problem(mvc.perform(get(PATH + "/availability").param("workshopId", "3").param("date", DATE.toString())), 503);
     }
 
     private ResultActions create(String body) throws Exception {
